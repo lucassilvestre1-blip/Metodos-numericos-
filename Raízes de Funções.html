@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Raízes de Funções</title>
+<meta name="claude:search" content="Calculadora de raízes de funções. Você digita f(x), um intervalo e a tolerância, escolhe Bisseção, Posição Falsa, Cordas ou Newton-Raphson e vê a tabela de iterações. Visual simples; tema claro e escuro. Também chamada de cálculo numérico de zeros de funções.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--c:#f3f4f6;--ac:#2563eb;--bd:#d1d5db;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17181b;--fg:#eee;--c:#24262b;--ac:#6ea0ff;--bd:#3a3d44}}
+:root[data-theme="dark"]{--bg:#17181b;--fg:#eee;--c:#24262b;--ac:#6ea0ff;--bd:#3a3d44}
+body{background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif;margin:0 auto;padding:16px;max-width:900px}
+h1{font-size:1.3rem}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{display:flex;flex-direction:column;font-size:.8rem;gap:3px}
+input,select,button{font:inherit;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--c);color:var(--fg)}
+button{background:var(--ac);color:#fff;border:0;margin-top:12px;cursor:pointer}
+.w{overflow-x:auto;margin-top:12px}table{border-collapse:collapse;width:100%;font-size:.8rem}
+td,th{border:1px solid var(--bd);padding:4px 6px;text-align:right;white-space:nowrap}th{background:var(--c)}
+.r{margin-top:12px;padding:10px;background:var(--c);border-radius:6px}small{opacity:.7}
+</style></head><body>
+<h1>Raízes de Funções</h1>
+<div class="g">
+<label>f(x)<input id="f" value="x^3 - x - 2"></label>
+<label>Método<select id="m"><option value="bis">Bisseção</option><option value="fp">Posição Falsa</option><option value="cor">Cordas (secante)</option><option value="new">Newton-Raphson</option></select></label>
+<label>a (ou x₀)<input id="a" type="number" step="any" value="1"></label>
+<label>b (ou x₁)<input id="b" type="number" step="any" value="2"></label>
+<label>Tolerância<input id="tol" value="1e-6"></label>
+<label>Máx. iterações<input id="n" type="number" value="50"></label>
+<label>f′(x) p/ Newton (opcional)<input id="df" placeholder="vazio = derivada numérica"></label>
+</div>
+<button onclick="run()">Calcular</button>
+<small><br>Use x, ^ para potência e funções como sin, cos, exp, log, sqrt, PI. Bisseção e Posição Falsa usam [a,b] com f(a)·f(b)&lt;0; Cordas usa x₀ e x₁; Newton usa x₀ = a.</small>
+<div id="o"></div>
+<script>
+const $=i=>document.getElementById(i);
+const mk=s=>{const g=new Function('x','with(Math){return '+s.replace(/\^/g,'**')+'}');return x=>g(x)};
+const fmt=v=>typeof v=='number'&&!Number.isInteger(v)?v.toPrecision(8):v;
+function run(){try{
+ const f=mk($('f').value),tol=+$('tol').value,N=+$('n').value,a=+$('a').value,b=+$('b').value,m=$('m').value;
+ const d=$('df').value.trim(),df=d?mk(d):x=>(f(x+1e-6)-f(x-1e-6))/2e-6;
+ const rows=[];let r=NaN;
+ if(m=='bis'||m=='fp'){
+  if(f(a)*f(b)>0){$('o').innerHTML='<div class="r">f(a) e f(b) precisam ter sinais opostos.</div>';return}
+  let lo=a,hi=b,prev=null;
+  for(let i=1;i<=N;i++){
+   const c=m=='bis'?(lo+hi)/2:(lo*f(hi)-hi*f(lo))/(f(hi)-f(lo)),fc=f(c),e=prev===null?'—':Math.abs(c-prev);
+   rows.push([i,lo,hi,c,fc,e]);r=c;
+   if(Math.abs(fc)<tol||(prev!==null&&e<tol))break;
+   if(f(lo)*fc<0)hi=c;else lo=c;prev=c}
+ }else if(m=='cor'){
+  let x0=a,x1=b;
+  for(let i=1;i<=N;i++){
+   const den=f(x1)-f(x0);if(den==0)break;
+   const x2=x1-f(x1)*(x1-x0)/den,e=Math.abs(x2-x1);
+   rows.push([i,x0,x1,x2,f(x2),e]);r=x2;x0=x1;x1=x2;
+   if(e<tol||Math.abs(f(x2))<tol)break}
+ }else{
+  let x=a;
+  for(let i=1;i<=N;i++){
+   const fx=f(x),dx=df(x);if(dx==0)break;
+   const xn=x-fx/dx,e=Math.abs(xn-x);
+   rows.push([i,x,fx,dx,xn,e]);x=xn;r=xn;
+   if(e<tol||Math.abs(f(xn))<tol)break}
+ }
+ const H={bis:['i','a','b','c','f(c)','|Δc|'],fp:['i','a','b','c','f(c)','|Δc|'],cor:['i','x₀','x₁','x₂','f(x₂)','|Δx|'],new:['i','xᵢ','f(xᵢ)','f′(xᵢ)','xᵢ₊₁','|Δx|']}[m];
+ $('o').innerHTML='<div class="r"><b>Raiz ≈ '+fmt(r)+'</b><br>f(raiz) = '+fmt(f(r))+' · '+rows.length+' iterações</div><div class="w"><table><tr>'+H.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+rows.map(x=>'<tr>'+x.map(v=>'<td>'+fmt(v)+'</td>').join('')+'</tr>').join('')+'</table></div>';
+}catch(e){$('o').innerHTML='<div class="r">Erro: '+e.message+'</div>'}}
+run();
+</script></body></html>

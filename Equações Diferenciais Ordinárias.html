@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Equações Diferenciais Ordinárias</title>
+<meta name="claude:search" content="Simulador de EDOs com Euler, Euler melhorado, ponto médio e Runge-Kutta 4. Problemas: crescimento malthusiano, resfriamento do café, queda com resistência do ar, crescimento logístico e reação química reversível. Compara com a solução exata em tabela e gráfico. Tema claro e escuro.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--c:#f3f4f6;--ac:#2563eb;--bd:#d1d5db;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17181b;--fg:#eee;--c:#24262b;--ac:#6ea0ff;--bd:#3a3d44}}
+:root[data-theme="dark"]{--bg:#17181b;--fg:#eee;--c:#24262b;--ac:#6ea0ff;--bd:#3a3d44}
+body{background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif;margin:0 auto;padding:16px;max-width:900px}
+h1{font-size:1.3rem}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}
+label{display:flex;flex-direction:column;font-size:.8rem;gap:3px}
+input,select,button{font:inherit;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--c);color:var(--fg)}
+button{background:var(--ac);color:#fff;border:0;margin-top:12px;cursor:pointer}
+.w{overflow:auto;max-height:340px;margin-top:12px}table{border-collapse:collapse;width:100%;font-size:.8rem}
+td,th{border:1px solid var(--bd);padding:4px 6px;text-align:right;white-space:nowrap}th{background:var(--c);position:sticky;top:0}
+.r{margin-top:12px;padding:10px;background:var(--c);border-radius:6px}canvas{width:100%;height:auto;margin-top:12px;border:1px solid var(--bd);border-radius:6px}
+</style></head><body>
+<h1>Equações Diferenciais Ordinárias</h1>
+<label>Problema<select id="p" onchange="setP()"></select></label>
+<div class="r" id="eq"></div>
+<div class="g" id="par"></div>
+<div class="g">
+<label>t inicial<input id="t0" type="number" step="any" value="0"></label>
+<label>t final<input id="t1" type="number" step="any"></label>
+<label>Passos (n)<input id="n" type="number" value="10"></label>
+</div>
+<button onclick="run()">Resolver</button>
+<div id="o"></div>
+<script>
+const $=i=>document.getElementById(i);
+const P={
+mal:{nome:'Crescimento malthusiano',eq:'dy/dt = k·y',par:{k:0.3,y0:100},t1:10,f:(t,y,p)=>p.k*y,ex:(t,p)=>p.y0*Math.exp(p.k*t)},
+caf:{nome:'Resfriamento do café',eq:'dT/dt = −k·(T − Tₐ)  (T₀ = y₀)',par:{k:0.1,Ta:25,y0:90},t1:30,f:(t,y,p)=>-p.k*(y-p.Ta),ex:(t,p)=>p.Ta+(p.y0-p.Ta)*Math.exp(-p.k*t)},
+que:{nome:'Queda com resistência do ar',eq:'dv/dt = g − (c/m)·v  (v₀ = y₀)',par:{g:9.81,c:12,m:80,y0:0},t1:20,f:(t,y,p)=>p.g-p.c/p.m*y,ex:(t,p)=>{const a=p.c/p.m;return p.g/a+(p.y0-p.g/a)*Math.exp(-a*t)}},
+log:{nome:'Crescimento logístico',eq:'dP/dt = r·P·(1 − P/K)  (P₀ = y₀)',par:{r:0.5,K:1000,y0:50},t1:20,f:(t,y,p)=>p.r*y*(1-y/p.K),ex:(t,p)=>p.K/(1+(p.K-p.y0)/p.y0*Math.exp(-p.r*t))},
+rev:{nome:'Reação química reversível A ⇌ B',eq:'dA/dt = −k₁·A + k₂·(Tot − A), Tot = A₀ + B₀  (A₀ = y₀)',par:{k1:0.5,k2:0.2,Tot:1,y0:1},t1:10,f:(t,y,p)=>-p.k1*y+p.k2*(p.Tot-y),ex:(t,p)=>{const e=p.k2*p.Tot/(p.k1+p.k2);return e+(p.y0-e)*Math.exp(-(p.k1+p.k2)*t)}}
+};
+const M={
+'Euler':(f,t,y,h)=>y+h*f(t,y),
+'Euler melhorado':(f,t,y,h)=>{const a=f(t,y),b=f(t+h,y+h*a);return y+h/2*(a+b)},
+'Ponto médio':(f,t,y,h)=>y+h*f(t+h/2,y+h/2*f(t,y)),
+'Runge-Kutta 4':(f,t,y,h)=>{const a=f(t,y),b=f(t+h/2,y+h/2*a),c=f(t+h/2,y+h/2*b),d=f(t+h,y+h*c);return y+h/6*(a+2*b+2*c+d)}
+};
+const COL=['#e11d48','#f59e0b','#16a34a','#2563eb'];
+$('p').innerHTML=Object.entries(P).map(([k,v])=>'<option value="'+k+'">'+v.nome+'</option>').join('');
+function setP(){const q=P[$('p').value];$('eq').textContent=q.eq;
+ $('par').innerHTML=Object.entries(q.par).map(([k,v])=>'<label>'+(k=='y0'?'y₀ (condição inicial)':k)+'<input id="p_'+k+'" type="number" step="any" value="'+v+'"></label>').join('');
+ $('t1').value=q.t1;run()}
+function run(){try{
+ const q=P[$('p').value],p={};for(const k in q.par)p[k]=+$('p_'+k).value;
+ const t0=+$('t0').value,t1=+$('t1').value,n=Math.max(1,Math.round(+$('n').value)),h=(t1-t0)/n;
+ const ts=[],ex=[],S={};for(let i=0;i<=n;i++){const t=t0+i*h;ts.push(t);ex.push(q.ex(t-t0,p))}
+ for(const m in M){let y=p.y0;S[m]=[y];for(let i=0;i<n;i++){y=M[m](q.f,ts[i],y,h);S[m].push(y)}}
+ const nm=Object.keys(M),F=v=>v.toPrecision(7);
+ let html='<div class="r">h = '+h.toPrecision(4)+' · Erro absoluto máximo: '+nm.map(m=>m+' <b>'+Math.max(...S[m].map((v,i)=>Math.abs(v-ex[i]))).toExponential(2)+'</b>').join(' · ')+'</div>';
+ html+='<canvas id="c" width="800" height="320"></canvas><div class="w"><table><tr><th>t</th><th>Exata</th>'+nm.map(m=>'<th>'+m+'</th>').join('')+'</tr>'+ts.map((t,i)=>'<tr><td>'+t.toPrecision(5)+'</td><td>'+F(ex[i])+'</td>'+nm.map(m=>'<td>'+F(S[m][i])+'</td>').join('')+'</tr>').join('')+'</table></div>';
+ $('o').innerHTML=html;
+ const c=$('c'),x=c.getContext('2d'),all=[...ex,...nm.flatMap(m=>S[m])].filter(isFinite),lo=Math.min(...all),hi=Math.max(...all),pd=30;
+ const X=t=>pd+(t-t0)/(t1-t0||1)*(c.width-2*pd),Y=v=>c.height-pd-(v-lo)/(hi-lo||1)*(c.height-2*pd);
+ const fg=getComputedStyle(document.body).color;x.strokeStyle=fg;x.fillStyle=fg;x.font='13px sans-serif';
+ x.strokeRect(pd,pd,c.width-2*pd,c.height-2*pd);x.fillText(hi.toPrecision(4),2,pd+4);x.fillText(lo.toPrecision(4),2,c.height-pd);x.fillText(t0,pd,c.height-8);x.fillText(t1,c.width-pd-20,c.height-8);
+ const line=(a,col,w)=>{x.beginPath();x.strokeStyle=col;x.lineWidth=w;a.forEach((v,i)=>i?x.lineTo(X(ts[i]),Y(v)):x.moveTo(X(ts[i]),Y(v)));x.stroke()};
+ line(ex,fg,3);nm.forEach((m,i)=>line(S[m],COL[i],1.6));
+ [['Exata',fg],...nm.map((m,i)=>[m,COL[i]])].forEach(([l,col],i)=>{x.fillStyle=col;x.fillText('■ '+l,pd+10+i*130,pd+18)});
+}catch(e){$('o').innerHTML='<div class="r">Erro: '+e.message+'</div>'}}
+setP();
+</script></body></html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Integração Numérica</title>
+<meta name="claude:search" content="Calculadora de integração numérica. Você digita f(x), os limites e o número de subintervalos e compara retângulos, trapézios, Simpson 1/3, Simpson 3/8 e quadratura gaussiana. Visual simples; tema claro e escuro. Também chamada de integral definida aproximada.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--c:#f3f4f6;--ac:#2563eb;--bd:#d1d5db;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17181b;--fg:#eee;--c:#24262b;--ac:#6ea0ff;--bd:#3a3d44}}
+:root[data-theme="dark"]{--bg:#17181b;--fg:#eee;--c:#24262b;--ac:#6ea0ff;--bd:#3a3d44}
+body{background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif;margin:0 auto;padding:16px;max-width:900px}
+h1{font-size:1.3rem}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{display:flex;flex-direction:column;font-size:.8rem;gap:3px}
+input,button{font:inherit;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--c);color:var(--fg)}
+button{background:var(--ac);color:#fff;border:0;margin-top:12px;cursor:pointer}
+.w{overflow-x:auto;margin-top:12px}table{border-collapse:collapse;width:100%;font-size:.85rem}
+td,th{border:1px solid var(--bd);padding:5px 8px;text-align:right;white-space:nowrap}th{background:var(--c)}td:first-child,th:first-child{text-align:left}
+.r{margin-top:12px;padding:10px;background:var(--c);border-radius:6px}small{opacity:.7}
+</style></head><body>
+<h1>Integração Numérica</h1>
+<div class="g">
+<label>f(x)<input id="f" value="exp(-x^2)"></label>
+<label>a<input id="a" type="number" step="any" value="0"></label>
+<label>b<input id="b" type="number" step="any" value="2"></label>
+<label>n (subintervalos)<input id="n" type="number" value="12"></label>
+<label>Valor exato (opcional)<input id="ex" placeholder="vazio = referência numérica"></label>
+</div>
+<button onclick="run()">Calcular</button>
+<small><br>Simpson 1/3 exige n par; Simpson 3/8 exige n múltiplo de 3 (use n = 12, 24, 30…). Gauss-Legendre é aplicado em um único intervalo [a,b] com 2 a 5 pontos.</small>
+<div id="o"></div>
+<script>
+const $=i=>document.getElementById(i);
+const mk=s=>{const g=new Function('x','with(Math){return '+s.replace(/\^/g,'**')+'}');return x=>g(x)};
+const G={2:[[-0.5773502691896257,0.5773502691896257],[1,1]],3:[[-0.7745966692414834,0,0.7745966692414834],[5/9,8/9,5/9]],4:[[-0.8611363115940526,-0.3399810435848563,0.3399810435848563,0.8611363115940526],[0.3478548451374538,0.6521451548625461,0.6521451548625461,0.3478548451374538]],5:[[-0.906179845938664,-0.5384693101056831,0,0.5384693101056831,0.906179845938664],[0.2369268850561891,0.4786286704993665,0.5688888888888889,0.4786286704993665,0.2369268850561891]]};
+const gauss=(f,a,b,k)=>{const[t,w]=G[k],h=(b-a)/2,c=(a+b)/2;return h*t.reduce((s,ti,i)=>s+w[i]*f(h*ti+c),0)};
+const S=(f,a,h,i0,i1,o=0)=>{let s=0;for(let i=i0;i<=i1;i++)s+=f(a+(i+o)*h);return s};
+function simp13(f,a,b,n){const h=(b-a)/n;let s=f(a)+f(b);for(let i=1;i<n;i++)s+=(i%2?4:2)*f(a+i*h);return h/3*s}
+function simp38(f,a,b,n){const h=(b-a)/n;let s=f(a)+f(b);for(let i=1;i<n;i++)s+=(i%3?3:2)*f(a+i*h);return 3*h/8*s}
+const fmt=v=>typeof v=='number'?v.toPrecision(10):v;
+function run(){try{
+ const f=mk($('f').value),a=+$('a').value,b=+$('b').value,n=Math.round(+$('n').value),h=(b-a)/n;
+ const ref=$('ex').value.trim()?+$('ex').value:simp13(f,a,b,20000);
+ const R=[['Retângulos (esquerda)',h*S(f,a,h,0,n-1)],['Retângulos (direita)',h*S(f,a,h,1,n)],['Retângulos (ponto médio)',h*S(f,a,h,0,n-1,.5)],
+  ['Trapézios',h*((f(a)+f(b))/2+S(f,a,h,1,n-1))],
+  ['Simpson 1/3',n%2?'n deve ser par':simp13(f,a,b,n)],['Simpson 3/8',n%3?'n deve ser múltiplo de 3':simp38(f,a,b,n)]];
+ for(const k of [2,3,4,5])R.push(['Gauss-Legendre ('+k+' pontos)',gauss(f,a,b,k)]);
+ $('o').innerHTML='<div class="r">Referência: <b>'+fmt(ref)+'</b>'+($('ex').value.trim()?' (valor exato informado)':' (Simpson 1/3 com n = 20000)')+'</div><div class="w"><table><tr><th>Método</th><th>Resultado</th><th>Erro absoluto</th></tr>'+R.map(([m,v])=>'<tr><td>'+m+'</td><td>'+fmt(v)+'</td><td>'+(typeof v=='number'?Math.abs(v-ref).toExponential(3):'—')+'</td></tr>').join('')+'</table></div>';
+}catch(e){$('o').innerHTML='<div class="r">Erro: '+e.message+'</div>'}}
+run();
+</script></body></html>
